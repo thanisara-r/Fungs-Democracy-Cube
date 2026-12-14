@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fung's Democracy Cube</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Serif+Thai:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one large tiltable 3D figure with a reading panel beside it; bilingual reference cards below. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #14213d;
+  --muted: #56657c;
+  --line: #c5cfdc;
+  --wall: #e9eef5;
+  --legit: #1f5fa8;
+  --justice: #b8470f;
+  --effect: #1f7a5a;
+  --base: #5d6878;
+  --font-en: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-th: "Angsana New", "AngsanaUPC", "Noto Serif Thai", "Leelawadee UI", Thonburi, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1520; --surface: #162030; --ink: #e7edf6; --muted: #9dabc0;
+    --line: #33435a; --wall: #1b2739;
+    --legit: #74b0f2; --justice: #f29460; --effect: #62c9a1; --base: #a3adbc;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1520; --surface: #162030; --ink: #e7edf6; --muted: #9dabc0;
+  --line: #33435a; --wall: #1b2739;
+  --legit: #74b0f2; --justice: #f29460; --effect: #62c9a1; --base: #a3adbc;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-en); font-size: 16px; line-height: 1.5;
+}
+.th {
+  font-family: var(--font-th);
+  font-size-adjust: 0.46;   /* keeps Angsana New, which is drawn small, the same visual size as the English */
+  line-height: 1.6;
+}
+.page { max-width: 1280px; margin: 0 auto; padding: 28px 20px 48px; display: flex; flex-direction: column; gap: 22px; }
+header h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700; text-wrap: balance; }
+header h1 .th { display: block; font-weight: 700; font-size: 28px; margin-top: 2px; }
+.lede { margin: 12px 0 0; max-width: 68ch; color: var(--muted); }
+.lede.th { color: var(--muted); margin-top: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: flex; align-items: center; gap: 9px; text-align: left;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 12px 6px 8px;
+  font: inherit; font-size: 14px; line-height: 1.25; cursor: pointer;
+}
+.chip:hover { border-color: var(--c); }
+.chip:focus-visible, .reset:focus-visible, .stage:focus-visible { outline: 3px solid var(--legit); outline-offset: 2px; }
+.chip[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.chip .num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--c); color: var(--surface); font-weight: 700; font-size: 13px;
+  display: grid; place-items: center;
+}
+.chip .names { display: flex; flex-direction: column; }
+.chip .names .en { font-weight: 600; }
+.chip .names .th { color: var(--muted); font-size: 14px; line-height: 1.35; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+@media (max-width: 1080px) { .main { grid-template-columns: minmax(0, 1fr); } .panel { order: -1; } }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 14px; }
+.scroll { overflow-x: auto; }
+.stage { display: block; width: 100%; min-width: 700px; max-width: 860px; height: auto; margin: 0 auto; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage.dragging { cursor: grabbing; }
+figcaption { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 8px; padding: 0 4px; color: var(--muted); font-size: 14px; }
+figcaption p { margin: 0; max-width: 62ch; }
+.reset { background: var(--surface); color: var(--ink); border: 1.5px solid var(--line); border-radius: 8px; padding: 5px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.reset:hover { border-color: var(--ink); }
+
+/* SVG text */
+.stage text { fill: var(--ink); font-family: var(--font-en); font-size: 12.5px; }
+.stage text.t { font-family: var(--font-th); font-size-adjust: 0.46; fill: var(--muted); }
+.stage text.axis { font-weight: 700; font-size: 14.5px; }
+.stage text.axis.t { fill: var(--ink); font-size: 14.5px; }
+.stage text.hot { font-weight: 700; }
+.stage text.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.stage text.ex { font-weight: 600; }
+.stage .mk { cursor: pointer; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--c, var(--base)); border-radius: 10px; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.panel h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+.panel h2 .th { display: block; font-size: 20px; font-weight: 700; }
+.tag { align-self: flex-start; font-size: 13px; font-weight: 600; color: var(--c); border: 1.5px solid var(--c); border-radius: 999px; padding: 1px 10px; }
+.tag .th { font-size: 13px; }
+.coords { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.coords div { border-left: 3px solid var(--c); padding-left: 10px; }
+.coords dt { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.coords dt .th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.coords dd { margin: 0; font-weight: 600; }
+.coords dd .th { display: block; font-weight: 400; color: var(--muted); }
+.panel p { margin: 0; font-size: 15px; }
+.panel p.th { color: var(--muted); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); display: inline-block; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.card h3 { margin: 0 0 2px; font-size: 17px; }
+.card h3 .th { display: block; font-size: 17px; font-weight: 700; }
+.card .scale { font-size: 13px; color: var(--muted); margin: 6px 0 8px; }
+.card p { margin: 0 0 6px; font-size: 15px; }
+.card p.th { color: var(--muted); margin: 0; }
+.note { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--justice); border-radius: 10px; padding: 16px 20px; }
+.note h3 { margin: 0 0 6px; font-size: 17px; }
+.note h3 .th { display: block; font-weight: 700; font-size: 17px; }
+.note p { margin: 0 0 6px; max-width: 78ch; font-size: 15px; }
+.note p.th { color: var(--muted); margin: 0; }
+footer { color: var(--muted); font-size: 13px; }
+footer p { margin: 0 0 4px; max-width: 90ch; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Fung's Democracy Cube <span class="th" lang="th">ลูกบาศก์ประชาธิปไตยของ Fung</span></h1>
+  <p class="lede">Any participatory process can be located by three design choices: who takes part, how they communicate and decide, and how much authority their conclusions carry.</p>
+  <p class="lede th" lang="th">กระบวนการมีส่วนร่วมทุกรูปแบบระบุตำแหน่งได้จากทางเลือกในการออกแบบสามประการ ได้แก่ ใครเข้าร่วม สื่อสารและตัดสินใจกันอย่างไร และข้อสรุปมีอำนาจมากน้อยเพียงใด</p>
+</header>
+
+<div class="chips" id="chips" role="group" aria-label="Examples plotted in the cube"></div>
+
+<div class="main">
+  <figure>
+    <div class="scroll">
+      <svg id="stage" class="stage" viewBox="0 0 880 935" role="img" tabindex="0"
+           aria-label="Three-dimensional diagram of Archon Fung's democracy cube. Three axes: participants, from expert administrators to the diffuse public sphere; communication and decision mode, from listening as a spectator to deploying technical expertise; authority and power, from personal benefits to direct authority. Six example mechanisms are plotted inside it."></svg>
+    </div>
+    <figcaption>
+      <div>
+        <p>Drag the cube to tilt it. Select an example to trace its position on the three axes.</p>
+        <p class="th" lang="th">ลากเพื่อเอียงลูกบาศก์ เลือกตัวอย่างเพื่อดูตำแหน่งบนแกนทั้งสาม</p>
+      </div>
+      <button class="reset" id="reset" type="button">Reset view <span class="th" lang="th">คืนมุมมอง</span></button>
+    </figcaption>
+  </figure>
+
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+
+<div class="legend" aria-label="Colour key">
+  <span style="--c:var(--legit)"><i></i>Legitimacy <span class="th" lang="th">ความชอบธรรม</span></span>
+  <span style="--c:var(--justice)"><i></i>Justice <span class="th" lang="th">ความเป็นธรรม</span></span>
+  <span style="--c:var(--effect)"><i></i>Effectiveness <span class="th" lang="th">ประสิทธิผล</span></span>
+  <span style="--c:var(--base)"><i></i>Reference point <span class="th" lang="th">จุดอ้างอิง</span></span>
+</div>
+
+<section class="cards">
+  <div class="card">
+    <h3>Who participates? <span class="th" lang="th">ใครเข้าร่วม</span></h3>
+    <div class="scale">More exclusive → more inclusive <span class="th" lang="th">จำกัดวง → เปิดกว้าง</span></div>
+    <p>The scale runs from closed circles of officials and experts to processes open to everyone. Open doors alone often draw the better-off. Targeted recruitment and random selection widen who shows up.</p>
+    <p class="th" lang="th">ตั้งแต่วงจำกัดของเจ้าหน้าที่และผู้เชี่ยวชาญ ไปจนถึงกระบวนการที่เปิดให้ทุกคน การเปิดกว้างเพียงอย่างเดียวมักได้ผู้เข้าร่วมที่มีฐานะและการศึกษาดีกว่า การเชิญชวนกลุ่มเป้าหมายและการสุ่มคัดเลือกช่วยให้ผู้เข้าร่วมหลากหลายขึ้น</p>
+  </div>
+  <div class="card">
+    <h3>How do they communicate and decide? <span class="th" lang="th">สื่อสารและตัดสินใจอย่างไร</span></h3>
+    <div class="scale">Least intense → most intense <span class="th" lang="th">เข้มข้นน้อย → เข้มข้นมาก</span></div>
+    <p>The scale runs from listening as an audience, through voicing and developing views, to bargaining, deliberating, or leaving the decision to technical experts. Intensity reflects the time, knowledge and commitment asked of participants.</p>
+    <p class="th" lang="th">ตั้งแต่การนั่งฟัง การแสดงและพัฒนาความเห็น ไปจนถึงการต่อรอง การปรึกษาหารือ หรือการให้ผู้เชี่ยวชาญตัดสินใจ ความเข้มข้นสะท้อนเวลา ความรู้ และความทุ่มเทที่ผู้เข้าร่วมต้องใช้</p>
+  </div>
+  <div class="card">
+    <h3>How much authority? <span class="th" lang="th">มีอำนาจมากน้อยเพียงใด</span></h3>
+    <div class="scale">Least authority (top) → most authority (base) <span class="th" lang="th">อำนาจน้อย (ด้านบน) → อำนาจมาก (ฐาน)</span></div>
+    <p>The scale runs from personal learning with no effect on policy, through influence on public opinion and formal advice, to governing jointly with officials or deciding directly.</p>
+    <p class="th" lang="th">ตั้งแต่การเรียนรู้ส่วนบุคคลที่ไม่มีผลต่อนโยบาย การสร้างอิทธิพลผ่านความเห็นสาธารณะ และการให้คำแนะนำอย่างเป็นทางการ ไปจนถึงการร่วมบริหารกับเจ้าหน้าที่ หรือการตัดสินใจโดยตรง</p>
+  </div>
+</section>
+
+<section class="note">
+  <h3>Two points for designing anti-corruption processes <span class="th" lang="th">ข้อคิดสองประการสำหรับการออกแบบกระบวนการต้านทุจริต</span></h3>
+  <p>First, no single design serves legitimacy, justice and effectiveness at once, so start from the problem the process should fix. Second, where a process confronts entrenched corruption or exclusion, advice alone tends to be ignored. In Fung's justice cases the participants hold real decision power.</p>
+  <p class="th" lang="th">ประการแรก ไม่มีรูปแบบใดตอบโจทย์ความชอบธรรม ความเป็นธรรม และประสิทธิผลได้พร้อมกัน จึงควรเริ่มจากปัญหาที่ต้องการให้กระบวนการแก้ไข ประการที่สอง เมื่อกระบวนการต้องเผชิญกับการทุจริตหรือการกีดกันที่ฝังรากลึก ข้อเสนอแนะเพียงอย่างเดียวมักถูกเพิกเฉย ในกรณีศึกษาด้านความเป็นธรรมของ Fung ผู้เข้าร่วมจึงมีอำนาจตัดสินใจจริง</p>
+</section>
+
+<footer>
+  <p>Source: Fung, A. (2006). Varieties of Participation in Complex Governance. <i>Public Administration Review</i>, 66 (Special Issue), 66–75. Scale labels follow Figures 1–3 of the article. Example positions are read from its text and Figures 4–6 and are approximate.</p>
+  <p class="th" lang="th">ที่มา: Fung, A. (2006) ชื่อระดับบนแกนอ้างอิงจากภาพที่ 1–3 ของบทความ ตำแหน่งของตัวอย่างประมาณจากเนื้อหาและภาพที่ 4–6</p>
+</footer>
+</div>
+
+<script>
+(function () {
+  // Index 0 sits nearest the origin corner, as in Fung's Figure 4.
+  var P = [
+    ["Expert administrators", "เจ้าหน้าที่รัฐผู้เชี่ยวชาญ"],
+    ["Elected representatives", "ผู้แทนจากการเลือกตั้ง"],
+    ["Professional stakeholders", "ผู้มีส่วนได้ส่วนเสียมืออาชีพ"],
+    ["Lay stakeholders", "ผู้มีส่วนได้ส่วนเสียภาคประชาชน"],
+    ["Random selection", "สุ่มคัดเลือก"],
+    ["Open, targeted recruiting", "เปิดกว้าง เชิญชวนกลุ่มเป้าหมาย"],
+    ["Open, self-selection", "เปิดกว้าง ผู้สนใจเข้าร่วมเอง"],
+    ["Diffuse public sphere", "สาธารณชนทั่วไป"]
+  ];
+  var C = [
+    ["Deploy technique and expertise", "ใช้เทคนิคและความเชี่ยวชาญ"],
+    ["Deliberate and negotiate", "ปรึกษาหารือและเจรจา"],
+    ["Aggregate and bargain", "รวมความต้องการและต่อรอง"],
+    ["Develop preferences", "พัฒนาความเห็นผ่านการเรียนรู้"],
+    ["Express preferences", "แสดงความเห็นและความต้องการ"],
+    ["Listen as spectator", "รับฟังในฐานะผู้สังเกตการณ์"]
+  ];
+  var A = [
+    ["Direct authority", "อำนาจตัดสินใจโดยตรง"],
+    ["Co-governance", "ร่วมบริหารจัดการ"],
+    ["Advise and consult", "ให้คำแนะนำและปรึกษา"],
+    ["Communicative influence", "อิทธิพลผ่านความเห็นสาธารณะ"],
+    ["Personal benefits", "ประโยชน์ส่วนบุคคล"]
+  ];
+  var VAL = {
+    legit:   ["Serves legitimacy", "เสริมความชอบธรรม", "var(--legit)"],
+    justice: ["Serves justice", "เสริมความเป็นธรรม", "var(--justice)"],
+    effect:  ["Serves effectiveness", "เสริมประสิทธิผล", "var(--effect)"],
+    base:    ["Reference point", "จุดอ้างอิง", "var(--base)"]
+  };
+  var EX = [
+    { en: "Public agency", th: "หน่วยงานรัฐ", p: 0, c: 0, a: 0, v: "base",
+      note: "Trained officials decide using technical expertise and carry out their own decisions. This is the reference point with no public participation.",
+      noteTh: "เจ้าหน้าที่ผู้เชี่ยวชาญตัดสินใจด้วยความรู้ทางเทคนิคและดำเนินการเอง เป็นจุดอ้างอิงที่ไม่มีการมีส่วนร่วมของประชาชน" },
+    { en: "Public hearing", th: "เวทีรับฟังความคิดเห็น", p: 6, c: 4, a: 2, v: "base",
+      note: "Open to anyone who comes. Most people listen, a few speak, and officials commit only to hearing them.",
+      noteTh: "เปิดให้ทุกคนที่สนใจ ส่วนใหญ่มาฟัง มีไม่กี่คนที่แสดงความเห็น และเจ้าหน้าที่ผูกพันเพียงว่าจะรับฟัง" },
+    { en: "Deliberative poll", th: "การสำรวจความเห็นเชิงปรึกษาหารือ", p: 4, c: 3, a: 3, v: "legit",
+      note: "A random sample of citizens studies briefing materials and discusses them in small groups. Officials see what an informed public thinks.",
+      noteTh: "ประชาชนที่สุ่มคัดเลือกมาศึกษาข้อมูลและอภิปรายในกลุ่มย่อย ทำให้เจ้าหน้าที่เห็นว่าสาธารณชนที่ได้รับข้อมูลครบถ้วนคิดอย่างไร" },
+    { en: "Study circles (Idaho)", th: "วงเรียนรู้ Study Circles (ไอดาโฮ)", p: 5, c: 3, a: 2, v: "legit",
+      note: "Participants recruited for diversity discuss policy options and trade-offs in facilitated small groups, then advise officials.",
+      noteTh: "ผู้เข้าร่วมที่เชิญมาให้หลากหลายอภิปรายทางเลือกนโยบายและข้อดีข้อเสียในกลุ่มย่อยที่มีกระบวนกร แล้วเสนอคำแนะนำต่อเจ้าหน้าที่" },
+    { en: "Participatory budget (Porto Alegre)", th: "งบประมาณแบบมีส่วนร่วม (ปอร์ตูอาเลเกร)", p: 5, c: 2, a: 0, v: "justice",
+      note: "Open neighbourhood assemblies set spending priorities that become the city's capital budget. Decisions moved away from bodies captured by clientelism.",
+      noteTh: "เวทีชุมชนที่เปิดกว้างกำหนดลำดับความสำคัญของการใช้จ่าย ซึ่งกลายเป็นงบลงทุนของเมือง อำนาจตัดสินใจย้ายออกจากองค์กรที่ถูกครอบงำด้วยระบบอุปถัมภ์" },
+    { en: "Community policing (Chicago)", th: "ตำรวจชุมชน (ชิคาโก)", p: 3, c: 1, a: 1, v: "effect", ly: -22,
+      note: "Residents with a strong stake in local safety meet police regularly, work out strategies together and share responsibility for carrying them out.",
+      noteTh: "ผู้อยู่อาศัยที่ใส่ใจความปลอดภัยในพื้นที่ประชุมกับตำรวจเป็นประจำ ร่วมกันวางแนวทางแก้ปัญหา และร่วมรับผิดชอบการดำเนินงาน" }
+  ];
+
+  var SX = 65, SY = 80, SZ = 80;
+  var LX = P.length * SX, LY = A.length * SY, LZ = C.length * SZ;
+  var OX = 380, OY = 430;
+  var YAW0 = -28, PITCH0 = 27;
+  var yaw = YAW0, pitch = PITCH0, sel = 4;
+  var svg = document.getElementById("stage");
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function proj(x, y, z) {
+    var a = yaw * Math.PI / 180, b = pitch * Math.PI / 180;
+    var xr = x * Math.cos(a) + z * Math.sin(a);
+    var zr = -x * Math.sin(a) + z * Math.cos(a);
+    return [OX + xr, OY - (y * Math.cos(b) - zr * Math.sin(b))];
+  }
+  function f(n) { return n.toFixed(1); }
+  function line(p, q, stroke, w, dash) {
+    var a = proj(p[0], p[1], p[2]), b = proj(q[0], q[1], q[2]);
+    return '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) +
+      '" stroke="' + stroke + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' stroke-linecap="round"/>';
+  }
+  function poly(pts, fill) {
+    return '<polygon points="' + pts.map(function (p) { var s = proj(p[0], p[1], p[2]); return f(s[0]) + "," + f(s[1]); }).join(" ") + '" fill="' + fill + '"/>';
+  }
+  function pair(x, y, en, th, anchor, cls, style) {
+    return '<text x="' + f(x) + '" y="' + f(y) + '" text-anchor="' + anchor + '" class="' + cls + '"' + (style || "") + '>' + esc(en) + '</text>' +
+           '<text x="' + f(x) + '" y="' + f(y + 15) + '" text-anchor="' + anchor + '" class="t ' + cls + '" lang="th"' + (style || "") + '>' + esc(th) + '</text>';
+  }
+  function pos(e) { return [(e.p + .5) * SX, (e.a + .5) * SY, (e.c + .5) * SZ]; }
+
+  function draw() {
+    var e = EX[sel], col = VAL[e.v][2], h = "", i, s;
+    var L = "var(--line)", INK = "var(--ink)";
+
+    // floor and back wall
+    h += poly([[0,0,0],[LX,0,0],[LX,0,LZ],[0,0,LZ]], "var(--wall)");
+    h += poly([[0,0,0],[LX,0,0],[LX,LY,0],[0,LY,0]], "var(--wall)");
+    for (i = 0; i < P.length; i++) { var x = (i + .5) * SX; h += line([x,0,0],[x,0,LZ], L, .8) + line([x,0,0],[x,LY,0], L, .8); }
+    for (i = 0; i < C.length; i++) { var z = (i + .5) * SZ; h += line([0,0,z],[LX,0,z], L, .8); }
+    for (i = 0; i < A.length; i++) { var y = (i + .5) * SY; h += line([0,y,0],[LX,y,0], L, .8); }
+    h += line([LX,0,0],[LX,0,LZ], L, 1.2) + line([0,0,LZ],[LX,0,LZ], L, 1.2) + line([LX,0,0],[LX,LY,0], L, 1.2) + line([0,LY,0],[LX,LY,0], L, 1.2);
+    // axes
+    h += line([0,0,0],[LX,0,0], INK, 2.2) + line([0,0,0],[0,LY,0], INK, 2.2) + line([0,0,0],[0,0,LZ], INK, 2.2);
+
+    // guides for the selected example
+    var m = pos(e);
+    h += line([m[0],0,m[2]],[m[0],0,LZ], col, 1.6, "5 4") + line([m[0],0,m[2]],[0,0,m[2]], col, 1.6, "5 4");
+    h += line(m,[m[0],m[1],0], col, 1.6, "5 4") + line([m[0],m[1],0],[0,m[1],0], col, 1.6, "5 4");
+
+    // tick labels
+    for (i = 0; i < A.length; i++) {
+      s = proj(0, (i + .5) * SY, 0);
+      var hotA = i === e.a;
+      h += '<circle cx="' + f(s[0]) + '" cy="' + f(s[1]) + '" r="3" fill="' + (hotA ? col : INK) + '"/>';
+      h += pair(s[0] - 11, s[1] - 3, A[i][0], A[i][1], "end", hotA ? "hot" : "", hotA ? ' style="fill:' + col + '"' : "");
+    }
+    for (i = 0; i < C.length; i++) {
+      s = proj(0, 0, (i + .5) * SZ);
+      var hotC = i === e.c;
+      h += '<circle cx="' + f(s[0]) + '" cy="' + f(s[1]) + '" r="3" fill="' + (hotC ? col : INK) + '"/>';
+      h += pair(s[0] - 18, s[1] - 9, C[i][0], C[i][1], "end", hotC ? "hot" : "", hotC ? ' style="fill:' + col + '"' : "");
+    }
+    for (i = 0; i < P.length; i++) {
+      s = proj((i + .5) * SX, 0, LZ);
+      var hotP = i === e.p;
+      h += '<circle cx="' + f(s[0]) + '" cy="' + f(s[1]) + '" r="3" fill="' + (hotP ? col : INK) + '"/>';
+      h += '<g transform="translate(' + f(s[0] + 4) + ' ' + f(s[1] + 12) + ') rotate(55)">' +
+           pair(0, 0, P[i][0], P[i][1], "start", hotP ? "hot" : "", hotP ? ' style="fill:' + col + '"' : "") + '</g>';
+    }
+
+    // axis titles
+    s = proj(0, LY, 0);
+    h += '<text x="' + f(s[0]) + '" y="' + f(s[1] - 30) + '" text-anchor="middle" class="axis">Authority &amp; Power</text>' +
+         '<text x="' + f(s[0]) + '" y="' + f(s[1] - 13) + '" text-anchor="middle" class="axis t" lang="th">อำนาจและอิทธิพล</text>';
+    s = proj(0, 0, LZ);
+    h += '<text x="' + f(s[0] + 6) + '" y="' + f(s[1] + 40) + '" text-anchor="end" class="axis">Communication &amp;</text>' +
+         '<text x="' + f(s[0] + 6) + '" y="' + f(s[1] + 57) + '" text-anchor="end" class="axis">Decision Mode</text>' +
+         '<text x="' + f(s[0] + 6) + '" y="' + f(s[1] + 74) + '" text-anchor="end" class="axis t" lang="th">รูปแบบการสื่อสาร</text>' +
+         '<text x="' + f(s[0] + 6) + '" y="' + f(s[1] + 91) + '" text-anchor="end" class="axis t" lang="th">และการตัดสินใจ</text>';
+    s = proj(LX, 0, LZ);
+    h += '<text x="' + f(s[0] + 16) + '" y="' + f(s[1] - 8) + '" class="axis">Participants</text>' +
+         '<text x="' + f(s[0] + 16) + '" y="' + f(s[1] + 9) + '" class="axis t" lang="th">ผู้เข้าร่วม</text>';
+
+    // examples, far ones first
+    var order = EX.map(function (_, k) { return k; }).sort(function (k1, k2) {
+      var a = pos(EX[k1]), b = pos(EX[k2]), r = yaw * Math.PI / 180;
+      return (-a[0] * Math.sin(r) + a[2] * Math.cos(r)) - (-b[0] * Math.sin(r) + b[2] * Math.cos(r));
+    });
+    var labels = "";
+    order.forEach(function (k) {
+      var x = EX[k], q = pos(x), c = VAL[x.v][2], on = k === sel;
+      var fl = proj(q[0], 0, q[2]), mk = proj(q[0], q[1], q[2]);
+      h += line(q, [q[0], 0, q[2]], c, on ? 2 : 1.2);
+      h += '<ellipse cx="' + f(fl[0]) + '" cy="' + f(fl[1]) + '" rx="7" ry="3.5" fill="' + c + '" opacity=".55"/>';
+      h += '<g class="mk" data-k="' + k + '"><circle cx="' + f(mk[0]) + '" cy="' + f(mk[1]) + '" r="' + (on ? 14 : 11) + '" fill="' + c + '" stroke="var(--surface)" stroke-width="2.5"/>' +
+           '<text x="' + f(mk[0]) + '" y="' + f(mk[1] + 4.5) + '" text-anchor="middle" style="fill:var(--surface);font-weight:700;font-size:13px">' + (k + 1) + '</text></g>';
+      labels += '<g class="mk" data-k="' + k + '">' + pair(mk[0] + (on ? 20 : 17), mk[1] - 3 + (x.ly || 0), x.en, x.th, "start", "halo ex", on ? ' style="fill:' + c + '"' : "") + '</g>';
+    });
+    svg.innerHTML = h + labels;
+  }
+
+  function panel() {
+    var e = EX[sel], v = VAL[e.v], el = document.getElementById("panel");
+    el.style.setProperty("--c", v[2]);
+    function row(en, th, item) {
+      return '<div><dt>' + en + ' <span class="th" lang="th">' + th + '</span></dt><dd>' + esc(item[0]) + '<span class="th" lang="th">' + esc(item[1]) + '</span></dd></div>';
+    }
+    el.innerHTML =
+      '<h2>' + (sel + 1) + '. ' + esc(e.en) + '<span class="th" lang="th">' + esc(e.th) + '</span></h2>' +
+      '<span class="tag">' + v[0] + ' <span class="th" lang="th">' + v[1] + '</span></span>' +
+      '<dl class="coords">' +
+        row("Who participates", "ใครเข้าร่วม", P[e.p]) +
+        row("How they communicate and decide", "สื่อสารและตัดสินใจอย่างไร", C[e.c]) +
+        row("Authority", "ระดับอำนาจ", A[e.a]) +
+      '</dl>' +
+      '<p>' + esc(e.note) + '</p><p class="th" lang="th">' + esc(e.noteTh) + '</p>';
+  }
+
+  var chips = document.getElementById("chips");
+  EX.forEach(function (e, k) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.id = "chip-" + k;
+    b.style.setProperty("--c", VAL[e.v][2]);
+    b.innerHTML = '<span class="num">' + (k + 1) + '</span><span class="names"><span class="en">' + esc(e.en) + '</span><span class="th" lang="th">' + esc(e.th) + '</span></span>';
+    b.addEventListener("click", function () { select(k); });
+    chips.appendChild(b);
+  });
+  function select(k) {
+    sel = k;
+    Array.prototype.forEach.call(chips.children, function (b, i) { b.setAttribute("aria-pressed", i === sel ? "true" : "false"); });
+    draw(); panel();
+  }
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function tilt(dy, dp) { yaw = clamp(yaw + dy, -34, -18); pitch = clamp(pitch + dp, 24, 33); draw(); }
+  var drag = null, moved = false;
+  svg.addEventListener("pointerdown", function (ev) { drag = [ev.clientX, ev.clientY]; moved = false; });
+  window.addEventListener("pointermove", function (ev) {
+    if (!drag) return;
+    var dx = ev.clientX - drag[0], dy = ev.clientY - drag[1];
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    moved = true; svg.classList.add("dragging");
+    drag = [ev.clientX, ev.clientY];
+    tilt(dx * 0.12, dy * 0.08);
+  });
+  function end() { drag = null; svg.classList.remove("dragging"); }
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  svg.addEventListener("click", function (ev) {
+    if (moved) return;
+    var g = ev.target.closest ? ev.target.closest(".mk") : null;
+    if (g) select(+g.getAttribute("data-k"));
+  });
+  svg.addEventListener("keydown", function (ev) {
+    var k = ev.key;
+    if (k === "ArrowLeft") tilt(-2, 0); else if (k === "ArrowRight") tilt(2, 0);
+    else if (k === "ArrowUp") tilt(0, -1.5); else if (k === "ArrowDown") tilt(0, 1.5);
+    else return;
+    ev.preventDefault();
+  });
+  document.getElementById("reset").addEventListener("click", function () { yaw = YAW0; pitch = PITCH0; draw(); });
+
+  select(sel);
+})();
+</script>
+</body>
+</html>
